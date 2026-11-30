@@ -178,10 +178,11 @@ fn build_artifact(upstream: &dyn Upstream, build: &Build, data: &Data) -> Result
     })
 }
 
-/// The newest `openvino` release between the floor and the ceiling. Within a
-/// release, a wheel the ledger already records wins over a newer CPython tag:
-/// the libraries ovfetch takes are not Python-specific, and a recorded wheel
-/// installs as verified.
+/// The newest `openvino` release between the floor and the ceiling that the
+/// ledger records, else the newest unrecorded one: a release younger than
+/// discover's cooldown must not displace a verified one. Within a release, a
+/// recorded wheel wins over a newer CPython tag: the libraries ovfetch takes
+/// are not Python-specific.
 pub fn pick_openvino(
     wheels: &[PypiFile],
     data: &Data,
@@ -190,24 +191,23 @@ pub fn pick_openvino(
 ) -> Option<(PypiFile, Ver)> {
     let mut versions: Vec<&str> = wheels.iter().map(|w| w.version.as_str()).collect();
     versions.dedup();
-    for v in versions {
-        let Some(ov) = Ver::parse(v) else {
-            continue;
-        };
-        if ov.minor() < *need {
-            break;
-        }
-        if ceiling.is_some_and(|c| ov.minor() > *c) {
-            continue;
-        }
-        let recorded = wheels
+    let in_bounds: Vec<(&str, Ver)> = versions
+        .into_iter()
+        .filter_map(|v| Ver::parse(v).map(|ov| (v, ov)))
+        .take_while(|(_, ov)| ov.minor() >= *need)
+        .filter(|(_, ov)| ceiling.is_none_or(|c| ov.minor() <= *c))
+        .collect();
+    let recorded = in_bounds.iter().find_map(|(v, ov)| {
+        wheels
             .iter()
-            .find(|w| w.version == v && data.ledger.get(&w.ledger_id()).is_some());
-        if let Some(w) = recorded.cloned().or_else(|| sources::pick_wheel(wheels, v)) {
-            return Some((w, ov));
-        }
-    }
-    None
+            .find(|w| w.version == *v && data.ledger.get(&w.ledger_id()).is_some())
+            .map(|w| (w.clone(), ov.clone()))
+    });
+    recorded.or_else(|| {
+        in_bounds
+            .iter()
+            .find_map(|(v, ov)| sources::pick_wheel(wheels, v).map(|w| (w, ov.clone())))
+    })
 }
 
 /// What to install: ONNX Runtime with its OpenVINO EP, or OpenVINO alone.
@@ -582,10 +582,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn openvino_only_takes_the_newest_release_inside_the_bounds() {
-        // Synthetic data, so a discover PR that records more wheels can't
-        // change what this expects.
+    /// Synthetic data, so a discover PR that records more wheels can't change
+    /// what the tests expect: only 2026.4.1's cp313 wheel is recorded.
+    fn openvino_fixture() -> (Data, [PypiFile; 5]) {
         let data = Data {
             dir: None,
             platforms: Default::default(),
@@ -608,16 +607,31 @@ mod tests {
             ov_wheel("2026.3.0", "22000", "cp314"),
             ov_wheel("2025.3.0", "20000", "cp314"),
         ];
+        (data, wheels)
+    }
+
+    #[test]
+    fn openvino_only_takes_the_newest_release_inside_the_bounds() {
+        let (data, wheels) = openvino_fixture();
         let (w, ov) = pick_openvino(&wheels, &data, &v("2025.4"), Some(&v("2026.4"))).unwrap();
         assert_eq!(ov, v("2026.4.1"));
         // cp313 is the one the ledger records, so it beats the newer cp314.
         assert!(w.filename.contains("cp313"), "{}", w.filename);
-        let (w, _) = pick_openvino(&wheels, &data, &v("2025.4"), None).unwrap();
-        assert_eq!(w.version, "2026.5.0");
         let (_, ov) = pick_openvino(&wheels, &data, &v("2025.4"), Some(&v("2026.3"))).unwrap();
         assert_eq!(ov, v("2026.3.0"));
         assert!(pick_openvino(&wheels, &data, &v("2026.6"), None).is_none());
         assert!(pick_openvino(&wheels[4..], &data, &v("2025.4"), None).is_none());
+    }
+
+    #[test]
+    fn an_unrecorded_release_never_displaces_a_recorded_one() {
+        let (data, wheels) = openvino_fixture();
+        let (w, _) = pick_openvino(&wheels, &data, &v("2025.4"), None).unwrap();
+        assert_eq!(w.version, "2026.4.1");
+        assert!(w.filename.contains("cp313"), "{}", w.filename);
+        // With nothing recorded in range, the newest unrecorded release is the answer.
+        let (w, _) = pick_openvino(&wheels, &data, &v("2026.5"), None).unwrap();
+        assert_eq!(w.version, "2026.5.0");
     }
 
     #[test]
