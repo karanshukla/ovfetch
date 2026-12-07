@@ -300,7 +300,7 @@ const IVPU_HEADER: &str = "drivers/accel/ivpu/ivpu_drv.h";
 /// Today in UTC. Printed, a `Date` is `YYYY-MM-DD`, the form PyPI's upload
 /// dates and the ledger's `first_seen` use, so dates compare as text.
 fn utc_today() -> Date {
-    Timestamp::now().to_zoned(TimeZone::UTC).date()
+    Timestamp::now().to_zoned_datetime(TimeZone::UTC).date()
 }
 
 /// Saturates at the calendar's first day; no real cooldown reaches it.
