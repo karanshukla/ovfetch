@@ -214,3 +214,8 @@ first_seen = "2026-11-23"
 id = "github/intel/linux-npu-driver/v1.39.1/linux-npu-driver-v1.39.1.20261119-44517102376-ubuntu2604.tar.gz"
 digest = "8003e3edc70ba5e4015df3c526a263fc950ee451d05d10c32813debad8957e96"
 first_seen = "2026-11-23"
+
+[[artifact]]
+id = "pypi/openvino/openvino-2026.5.0-23836-cp315-cp315-manylinux_2_28_x86_64.whl"
+digest = "d7ec8e792ad1a6f7724bf8647f824f5cb2238442a336e62c09ef1cd38b056b3f"
+first_seen = "2026-12-07"
