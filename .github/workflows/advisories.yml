@@ -1,8 +1,8 @@
 name: Advisories
 
-# The `deny` job in ci.yml only runs on a push or PR, so a new RustSec
-# advisory against a locked dependency first shows up on whichever unrelated
-# PR comes next. This checks advisories daily so it shows up here instead.
+# The `deny` job in ci.yml skips advisories on PRs and only checks them on a
+# push to main, so a new RustSec advisory against a locked dependency would
+# otherwise wait for the next push. This checks advisories daily.
 
 on:
   schedule:
