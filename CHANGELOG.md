@@ -5,6 +5,12 @@ All notable changes to ovfetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `npu install` notes when it installed only the compiler to match an older host driver, and a newer release verified for this NPU is available through `--full`.
+
 ## [0.7.3] - 2026-11-30
 
 ### Fixed

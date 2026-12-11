@@ -266,6 +266,9 @@ fn main() -> Result<()> {
             let host = detect::machine_with(None);
             let plan = npu::plan(&host, &data, &opts)?;
             npu::install(&plan, &host, &prefix, &opts)?;
+            if let Some(note) = npu::newer_release_note(&plan, &host, &data) {
+                eprintln!("{note}");
+            }
         }
         Cmd::Ci(CiCmd::Audit { sample }) => println!("{}", ci::audit(&data, sample)?),
         Cmd::Ci(CiCmd::Discover) => {

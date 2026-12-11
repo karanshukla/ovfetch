@@ -21,6 +21,7 @@ The release tarball is verified against the ledger (because GitHub is its only s
 | None installed | Installs the newest release verified for this NPU's platform (or the release specified by `--driver`). Requires the host's Level Zero loader (`libze_loader.so.1`, from the distro's `level-zero` package). |
 
 - Pass `--full` to install both the driver and compiler even when the compiler alone would suffice.
+- A compiler-only install ends with a note when a newer release is verified for this NPU, since its compiler can't be had without its driver. A newer compiler can fix a miscompile the host's has: Fedora's `1.32.0` compiler predates Intel's fix for Gemma 4's NaN decode ([openvino#35222](https://github.com/openvinotoolkit/openvino/issues/35222)).
 - Pass `--driver` to select a specific release. Without `--full`, it must match the host driver's version.
 
 The kernel driver and firmware remain managed by the host, since firmware is loaded from `/lib/firmware` and requires root privileges.
