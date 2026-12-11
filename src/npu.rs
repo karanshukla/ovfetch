@@ -3,7 +3,7 @@
 
 use crate::ci::NPU_DRIVER_REPO;
 use crate::consensus::Trust;
-use crate::data::Data;
+use crate::data::{Data, NpuDriver};
 use crate::detect::{self, Machine, NPU_PRELOAD};
 use crate::install;
 use crate::libs::is_runtime_lib;
@@ -89,30 +89,64 @@ fn choose(host: &Machine, data: &Data, opts: &Options) -> Result<(String, Mode)>
             if let Some(want) = &opts.driver {
                 return Ok((want.clone(), Mode::Full));
             }
-            let codenames: Vec<&str> = host
-                .npus()
-                .filter_map(|d| data.platforms.list.iter().find(|p| p.pci_id == d.pci_id))
-                .map(|p| p.codename.as_str())
-                .filter(|c| !c.is_empty())
-                .collect();
-            if codenames.is_empty() {
-                bail!("no NPU with a known platform; pass --driver to pick a release");
-            }
-            data.npu_drivers
-                .list
-                .iter()
-                .filter(|d| codenames.iter().all(|c| d.platforms.iter().any(|p| p == c)))
-                .filter(|d| tarball(data, &d.version).is_some())
-                .max_by_key(|d| Ver::parse(&d.version))
-                .map(|d| (d.version.clone(), Mode::Full))
-                .with_context(|| {
-                    format!(
-                        "no recorded NPU driver release is verified on {}; pass --driver",
-                        codenames.join(", ")
-                    )
-                })
+            newest_verified(host, data).map(|d| (d.version.clone(), Mode::Full))
         }
     }
+}
+
+/// The newest release the ledger records a tarball for that Intel verifies
+/// on every NPU this host has: what `--full` installs without `--driver`.
+fn newest_verified<'a>(host: &Machine, data: &'a Data) -> Result<&'a NpuDriver> {
+    let codenames: Vec<&str> = host
+        .npus()
+        .filter_map(|d| data.platforms.list.iter().find(|p| p.pci_id == d.pci_id))
+        .map(|p| p.codename.as_str())
+        .filter(|c| !c.is_empty())
+        .collect();
+    if codenames.is_empty() {
+        bail!("no NPU with a known platform; pass --driver to pick a release");
+    }
+    data.npu_drivers
+        .list
+        .iter()
+        .filter(|d| codenames.iter().all(|c| d.platforms.iter().any(|p| p == c)))
+        .filter(|d| tarball(data, &d.version).is_some())
+        .max_by_key(|d| Ver::parse(&d.version))
+        .with_context(|| {
+            format!(
+                "no recorded NPU driver release is verified on {}; pass --driver",
+                codenames.join(", ")
+            )
+        })
+}
+
+/// A note for a compiler-only plan when `--full` would bring a newer
+/// driver and compiler. The compiler has to match the host driver, so
+/// without this a user on an old distro driver never learns that a newer
+/// compiler exists, or that it may fix a miscompile (vinoPop#165: Fedora's
+/// 1.32.0 compiler is OpenVINO 2026.1, before Intel's fix for Gemma 4's NaN
+/// decode).
+pub fn newer_release_note(plan: &Plan, host: &Machine, data: &Data) -> Option<String> {
+    if plan.mode != Mode::Compiler {
+        return None;
+    }
+    let newest = newest_verified(host, data).ok()?;
+    if Ver::parse(&newest.version) <= Ver::parse(&plan.version) {
+        return None;
+    }
+    let paired = data
+        .npu_drivers
+        .list
+        .iter()
+        .find(|d| Ver::parse(&d.version) == Ver::parse(&plan.version))
+        .map(|d| format!(", paired with OpenVINO {}", d.openvino))
+        .unwrap_or_default();
+    Some(format!(
+        "note: the compiler comes from driver {}{paired}, to match the host's driver. \
+         Driver {} is the newest verified on this NPU, paired with OpenVINO {}; \
+         `ovfetch npu install --full` installs it with its own driver",
+        plan.version, newest.version, newest.openvino
+    ))
 }
 
 /// The ledger id of a release's per-distro tarball, preferring Ubuntu 24.04's.
@@ -708,6 +742,35 @@ mod tests {
             allow_unverified: false,
             force: false,
         }
+    }
+
+    #[test]
+    fn a_compiler_only_install_points_at_a_newer_verified_release() {
+        let data = Data::load(None).unwrap();
+        let old = host(Some("1.32.0"));
+        let p = plan(&old, &data, &opts(None, false)).unwrap();
+        let note = newer_release_note(&p, &old, &data).expect("a newer release");
+        assert!(note.contains("driver 1.32.0"), "{note}");
+        let newest = newest_verified(&old, &data).unwrap();
+        assert!(
+            note.contains(&format!("Driver {}", newest.version)),
+            "{note}"
+        );
+        assert!(
+            note.contains(&format!("OpenVINO {}", newest.openvino)),
+            "{note}"
+        );
+        assert!(note.contains("ovfetch npu install --full"), "{note}");
+
+        let full = plan(&old, &data, &opts(None, true)).unwrap();
+        assert_eq!(newer_release_note(&full, &old, &data), None);
+        let current = host(Some(&newest.version));
+        let p = plan(&current, &data, &opts(None, false)).unwrap();
+        assert_eq!(newer_release_note(&p, &current, &data), None);
+        let mut unknown = host(Some("1.32.0"));
+        unknown.devices[0].pci_id = "0x0000".into();
+        let p = plan(&unknown, &data, &opts(None, false)).unwrap();
+        assert_eq!(newer_release_note(&p, &unknown, &data), None);
     }
 
     #[test]
