@@ -219,3 +219,8 @@ first_seen = "2026-11-23"
 id = "pypi/openvino/openvino-2026.5.0-23836-cp315-cp315-manylinux_2_28_x86_64.whl"
 digest = "d7ec8e792ad1a6f7724bf8647f824f5cb2238442a336e62c09ef1cd38b056b3f"
 first_seen = "2026-12-07"
+
+[[artifact]]
+id = "pypi/openvino/openvino-2026.5.1-23908-cp315-cp315-manylinux_2_28_x86_64.whl"
+digest = "ee778c817e408d29066f42c3d2b2cb98d770e3d1b3e00dcfe20d9f6f71434431"
+first_seen = "2026-12-21"
