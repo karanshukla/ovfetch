@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-22
+
 ### Added
 
 - `npu install` notes when it installed only the compiler to match an older host driver, and a newer release verified for this NPU is available through `--full`.
@@ -150,7 +152,8 @@ Breaking for library users: `resolve::resolve`, `Artifact` and `Kind` change (se
 
 - Initial release: resolve, verify and install prebuilt ONNX Runtime and OpenVINO for Intel NPUs.
 
-[Unreleased]: https://github.com/karanshukla/ovfetch/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/karanshukla/ovfetch/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/karanshukla/ovfetch/compare/v0.7.3...v0.8.0
 [0.7.3]: https://github.com/karanshukla/ovfetch/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/karanshukla/ovfetch/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/karanshukla/ovfetch/compare/v0.7.0...v0.7.1
