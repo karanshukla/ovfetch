@@ -82,6 +82,7 @@ An artifact is installed only when PyPI and its mirrors agree on the SHA-256 has
 | [Verification](docs/verification.md) | Source agreement, the ledger, verifying releases, and the Discover, Guard, and Audit workflows |
 | [Using ovfetch as a library](docs/library.md) | Offline detection crate usage with zero network dependencies |
 | [Development](docs/development.md) | CI checks, module layout, and the stability contract with other `vino*` apps |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, checks to run, and guidelines for pull requests |
 | [SECURITY.md](SECURITY.md) | Threat model and vulnerability reporting |
 
 ## Limitations
